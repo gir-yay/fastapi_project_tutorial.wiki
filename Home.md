@@ -1,50 +1,50 @@
-# Deploy a Fastapi app into digitalocean / an ubuntu server
+### Deploy a Fastapi app into digitalocean / an ubuntu server
 sudo apt update && sudo apt upgrade -y
 python3 --version 
-# If python is installed then check if pip is installed
+### If python is installed then check if pip is installed
 sudo apt install python3-pip
 sudo pip3 install virtualenv
 
-# Postgres
+##### Postgres
 sudo apt install postgresql postgresql-contrib -y
 
 psql -U postgres
-# We get the error peer authentication failed
-# Get the list of all users in the machine
+### We get the error peer authentication failed
+### Get the list of all users in the machine
 sudo cat /etc/passwd
 su - postgres
 psql -U postgres
 
-# Create a password for the postgres user in postgres
-# In the postgres terminal run 
+### Create a password for the postgres user in postgres
+### In the postgres terminal run 
 \password postgres
-# Enter password
-# Enter it again
+#### Enter password
+#### Enter it again
 \q 
 exit
-# Back to the root user
+### Back to the root user
 cd /etc/postgresql/12/main
 ls
 sudo nano postgresql.conf
-# In the connection and authentication section add the following line
+### In the connection and authentication section add the following line
 listen_addresses = '*'
-# Save and quit
+### Save and quit
 sudo nano pg_hba.conf
-# Scroll down
-# Change peer to md5 and skip the one for replication
-# Change also the ipv4 for local connections to 0.0.0.0/0
-# And the ipv6 to ::/0
-# Quit and save
-# Restart PostgreSQL
+### Scroll down
+### Change peer to md5 and skip the one for replication
+### Change also the ipv4 for local connections to 0.0.0.0/0
+### And the ipv6 to ::/0
+### Quit and save
+### Restart PostgreSQL
 systemctl restart postgresql
 psql -U postgres
 \q
 
-# Create a non Root user
+### Create a non Root user
 cd
 adduser gg
 usermod -aG sudo gg
-# Reconnect with ssh as gg (the newly user created)
+### Reconnect with ssh as gg (the newly user created)
 
 cd
 mkdir app
@@ -60,59 +60,59 @@ cd ../
 source venv/bin/activate
 cd src
 pip install -r requirements.txt
-# Running into issues , missing libraries
+### Running into issues , missing libraries
 deactivate
 sudo apt install libpq-dev
 python3 -m pip install --upgrade pip
-# Activate the virtual env again
+### Activate the virtual env again
 pip install -r requirements.txt
 
-# Run the app
+### Run the app
 uvicorn app.main:app
 
-# Caused errors because of missing env var
-# Create a .env file and export it
+### Caused errors because of missing env var
+### Create a .env file and export it
 cd 
 touch .env
 set -o allexport; source /home/gg/.env ; set +o allexport
-# Persist through reboot
+### Persist through reboot
 cd
 ls -la
 nano .profile
-# Paste "set -o allexport; source /home/gg/.env ; set +o allexport"
-# in the bottom of the file
+### Paste "set -o allexport; source /home/gg/.env ; set +o allexport"
+### in the bottom of the file
 printenv
 
-# Create a new database in postgresql
+### Create a new database in postgresql
 psql -U postgres
 create database fastapi;
 \l
 \q
 
-# Fill the database with alimbic
+### Fill the database with alimbic
 cd app/src
 ls
 alembic upgrade head
 uvicorn app.main:app
 
-# We need to allow any ip to access the app
+### We need to allow any ip to access the app
 uvicorn --host 0.0.0.0 app.main:app
 
-# Use gunicorn
+### Use gunicorn
 pip install gunicorn
 pip install httptools
 pip install uvloop
 
 gunicorn -w 4 -k uvicorn.workers.UvicornWorker app.main:app --bind 0.0.0.0:8000
 
-# Check the gunicorn workers we launched
+### Check the gunicorn workers we launched
 ps -aef | grep -i gunicorn
 
-# Make the command a service 
+### Make the command a service 
 cd /etc/systemd/system/
 sudo nano api.service
 
-# Paste there the following:
+### Paste there the following:
 
 [Unit]
 Description=demo fastapi application
@@ -130,18 +130,18 @@ ExecStart=/home/gg/app/venv/bin/gunicorn -w 4 -k uvicorn.workers.UvicornWorker a
 WantedBy=multi-user.target
 
 
-# ------------------------------------------
+### ------------------------------------------
 systemctl start api
 systemctl status api
 
-# Make the service start upon reboot
+### Make the service start upon reboot
 systemctl enable api
 
 
-# Web Server that receives requests and act as a proxy
-# Using nginx
+### Web Server that receives requests and act as a proxy
+### Using nginx
 
-# To use https or http requests
+### To use https or http requests
 
 sudo apt install nginx -y
 systemctl start nginx
@@ -149,7 +149,7 @@ systemctl start nginx
 cd /etc/nginx/sites-available/
 sudo nano default
 
-# Modify this part
+### Modify this part
 
 location / {
                 proxy_pass http://localhost:8000;
@@ -163,27 +163,27 @@ location / {
                 proxy_redirect off;
         }
 
-# ---------------------------------------------
+### ---------------------------------------------
 systemctl restart nginx
 systemctl enable nginx
 
-# Set up https
-# Need a domain name though
+### Set up https
+### Need a domain name though
 
-# Skipped
+#### Skipped
 
-# Set up a firewall
+### Set up a firewall
 sudo ufw status
 
 sudo ufw allow http
 sudo ufw allow https
 sudo ufw allow ssh
-# Postgres
+#### Postgres
 sudo ufw allow 5432
  
-# Activate the firewall
+### Activate the firewall
 sudo ufw enable
 
-# To delete a rule
+### To delete a rule
 sudo ufw delete allow 5432
 
